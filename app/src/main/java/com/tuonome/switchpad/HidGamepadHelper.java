@@ -7,6 +7,9 @@ import android.bluetooth.BluetoothHidDevice;
 import android.bluetooth.BluetoothHidDeviceAppSdpSettings;
 import android.bluetooth.BluetoothProfile;
 import android.content.Context;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Executors;
 
 @SuppressLint("MissingPermission")
@@ -42,18 +45,18 @@ public class HidGamepadHelper {
         (byte) 0xC0        // End Collection
     };
 
-    public static final int BTN_Y_SALTA    = 1 << 0;  // Button 1 (A/Croce)
-    public static final int BTN_A_ABBASSA  = 1 << 1;  // Button 2 (B/Cerchio)
-    public static final int BTN_DITO_RIC   = 1 << 2;  // Button 3 (X/Quadrato)
-    public static final int BTN_G_PICCONE  = 1 << 3;  // Button 4 (Y/Triangolo)
-    public static final int BTN_CAVALLO_L  = 1 << 4;  // Button 5 (L1)
-    public static final int BTN_REGINA_R   = 1 << 5;  // Button 6 (R1)
-    public static final int BTN_6_MIRA     = 1 << 6;  // Button 7 (L2 / ZL)
-    public static final int BTN_7_SPARA    = 1 << 7;  // Button 8 (R2 / ZR)
-    public static final int BTN_MAPPA      = 1 << 8;  // Button 9 (Select/View)
-    public static final int BTN_MENU       = 1 << 9;  // Button 10 (Start/Menu)
-    public static final int BTN_L3         = 1 << 10; // Button 11 (Click Sinistro)
-    public static final int BTN_R3         = 1 << 11; // Button 12 (Click Destro)
+    public static final int BTN_Y_SALTA    = 1 << 0;  // Button 1
+    public static final int BTN_A_ABBASSA  = 1 << 1;  // Button 2
+    public static final int BTN_DITO_RIC   = 1 << 2;  // Button 3
+    public static final int BTN_G_PICCONE  = 1 << 3;  // Button 4
+    public static final int BTN_CAVALLO_L  = 1 << 4;  // Button 5
+    public static final int BTN_REGINA_R   = 1 << 5;  // Button 6
+    public static final int BTN_6_MIRA     = 1 << 6;  // Button 7
+    public static final int BTN_7_SPARA    = 1 << 7;  // Button 8
+    public static final int BTN_MAPPA      = 1 << 8;  // Button 9
+    public static final int BTN_MENU       = 1 << 9;  // Button 10
+    public static final int BTN_L3         = 1 << 10; // Button 11
+    public static final int BTN_R3         = 1 << 11; // Button 12
     public static final int BTN_DPAD_UP    = 1 << 12; // Button 13
     public static final int BTN_DPAD_DOWN  = 1 << 13; // Button 14
     public static final int BTN_DPAD_LEFT  = 1 << 14; // Button 15
@@ -100,25 +103,68 @@ public class HidGamepadHelper {
     private final BluetoothHidDevice.Callback callback = new BluetoothHidDevice.Callback() {
         @Override
         public void onAppStatusChanged(BluetoothDevice pluggedDevice, boolean registered) {
-            if (listener != null) {
-                listener.onStatusChanged(
-                    registered ? "1. Apri Bluetooth sul tablet  •  2. Tocca questo telefono" : "Attiva il Bluetooth!",
-                    false
-                );
+            if (registered) {
+                if (listener != null) {
+                    listener.onStatusChanged("Tocca qui per connettere il Tablet", false);
+                }
+                if (pluggedDevice != null && hidDevice != null) {
+                    hidDevice.connect(pluggedDevice);
+                } else {
+                    autoConnectFirstBonded();
+                }
+            } else {
+                if (listener != null) {
+                    listener.onStatusChanged("Attiva il Bluetooth!", false);
+                }
             }
         }
 
         @Override
         public void onConnectionStateChanged(BluetoothDevice device, int state) {
-            if (state == BluetoothProfile.STATE_CONNECTED) {
+            if (state == BluetoothProfile.STATE_CONNECTING) {
+                if (listener != null) listener.onStatusChanged("Connessione a " + device.getName() + "...", false);
+            } else if (state == BluetoothProfile.STATE_CONNECTED) {
                 hostDevice = device;
-                if (listener != null) listener.onStatusChanged("Connesso a " + device.getName() + " ♟️", true);
+                if (listener != null) listener.onStatusChanged("Connesso a " + device.getName() + " \u265F", true);
             } else if (state == BluetoothProfile.STATE_DISCONNECTED) {
                 hostDevice = null;
-                if (listener != null) listener.onStatusChanged("Disconnesso — ricollega dal tablet", false);
+                if (listener != null) listener.onStatusChanged("Disconnesso — Tocca qui per ricollegare", false);
             }
         }
     };
+
+    public List<BluetoothDevice> getBondedDevices() {
+        List<BluetoothDevice> list = new ArrayList<>();
+        if (btAdapter != null && btAdapter.isEnabled()) {
+            Set<BluetoothDevice> bonded = btAdapter.getBondedDevices();
+            if (bonded != null) {
+                list.addAll(bonded);
+            }
+        }
+        return list;
+    }
+
+    public void autoConnectFirstBonded() {
+        List<BluetoothDevice> devices = getBondedDevices();
+        if (!devices.isEmpty() && hidDevice != null) {
+            for (BluetoothDevice d : devices) {
+                if (d.getName() != null && (d.getName().toLowerCase().contains("tab") || d.getName().toLowerCase().contains("pad") || d.getName().toLowerCase().contains("samsung"))) {
+                    connectToDevice(d);
+                    return;
+                }
+            }
+            connectToDevice(devices.get(0));
+        }
+    }
+
+    public void connectToDevice(BluetoothDevice device) {
+        if (hidDevice != null && device != null) {
+            if (hostDevice != null) {
+                hidDevice.disconnect(hostDevice);
+            }
+            hidDevice.connect(device);
+        }
+    }
 
     public void setLeftStick(byte x, byte y) {
         this.leftX = x;
