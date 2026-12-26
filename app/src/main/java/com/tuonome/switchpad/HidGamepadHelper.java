@@ -24,6 +24,8 @@ public class HidGamepadHelper {
         0x09, 0x05,        // Usage (Game Pad)
         (byte) 0xA1, 0x01, // Collection (Application)
         (byte) 0x85, 0x01, //   Report ID (1)
+
+        // 16 Pulsanti
         0x05, 0x09,        //   Usage Page (Button)
         0x19, 0x01,        //   Usage Minimum (Button 1)
         0x29, 0x10,        //   Usage Maximum (Button 16)
@@ -32,36 +34,51 @@ public class HidGamepadHelper {
         0x75, 0x01,        //   Report Size (1)
         (byte) 0x95, 0x10, //   Report Count (16)
         (byte) 0x81, 0x02, //   Input (Data, Var, Abs)
+
+        // Hat Switch (D-Pad Frecce Direzionali)
+        0x05, 0x01,        //   Usage Page (Generic Desktop)
+        0x09, 0x39,        //   Usage (Hat switch)
+        0x15, 0x00,        //   Logical Minimum (0)
+        0x25, 0x07,        //   Logical Maximum (7)
+        0x35, 0x00,        //   Physical Minimum (0)
+        0x46, 0x3B, 0x01,  //   Physical Maximum (315)
+        0x65, 0x14,        //   Unit (Eng Rot: Angular Pos)
+        0x75, 0x08,        //   Report Size (8)
+        (byte) 0x95, 0x01, //   Report Count (1)
+        (byte) 0x81, 0x42, //   Input (Data, Var, Abs, Null State)
+
+        // 4 Assi Analogici: X, Y (Levetta Sx) + Rx, Ry (Levetta Dx Visuale)
         0x05, 0x01,        //   Usage Page (Generic Desktop)
         0x09, 0x30,        //   Usage (X)
         0x09, 0x31,        //   Usage (Y)
-        0x09, 0x32,        //   Usage (Z)
-        0x09, 0x35,        //   Usage (Rz)
+        0x09, 0x33,        //   Usage (Rx)
+        0x09, 0x34,        //   Usage (Ry)
         0x15, (byte) 0x81, //   Logical Minimum (-127)
         0x25, 0x7F,        //   Logical Maximum (127)
         0x75, 0x08,        //   Report Size (8)
         (byte) 0x95, 0x04, //   Report Count (4)
         (byte) 0x81, 0x02, //   Input (Data, Var, Abs)
+
         (byte) 0xC0        // End Collection
     };
 
-    // Mappatura standard Android Gamepad
-    public static final int BTN_Y_SALTA    = 1 << 0;  // Button 1  -> A / Croce (Salta)
-    public static final int BTN_A_ABBASSA  = 1 << 1;  // Button 2  -> B / Cerchio (Abbassati)
-    public static final int BTN_DITO_RIC   = 1 << 3;  // Button 4  -> X / Quadrato (Ricarica/Interagisci)
-    public static final int BTN_G_PICCONE  = 1 << 4;  // Button 5  -> Y / Triangolo (Piccone)
-    public static final int BTN_CAVALLO_L  = 1 << 6;  // Button 7  -> L1 (Arma precedente)
-    public static final int BTN_REGINA_R   = 1 << 7;  // Button 8  -> R1 (Arma successiva)
+    public static final int BTN_Y_SALTA    = 1 << 0;  // Button 1  -> A
+    public static final int BTN_A_ABBASSA  = 1 << 1;  // Button 2  -> B
+    public static final int BTN_DITO_RIC   = 1 << 3;  // Button 4  -> X (Raccogli / Ricarica)
+    public static final int BTN_G_PICCONE  = 1 << 4;  // Button 5  -> Y (Piccone)
+    public static final int BTN_CAVALLO_L  = 1 << 6;  // Button 7  -> L1 (Arma sx)
+    public static final int BTN_REGINA_R   = 1 << 7;  // Button 8  -> R1 (Arma dx)
     public static final int BTN_6_MIRA     = 1 << 8;  // Button 9  -> L2 (Mira)
     public static final int BTN_7_SPARA    = 1 << 9;  // Button 10 -> R2 (Spara)
-    public static final int BTN_MAPPA      = 1 << 10; // Button 11 -> Select / View (Mappa)
-    public static final int BTN_MENU       = 1 << 11; // Button 12 -> Start / Menu (Impostazioni)
-    public static final int BTN_L3         = 1 << 13; // Button 14 -> L3 (Scatto/Click sx)
-    public static final int BTN_R3         = 1 << 14; // Button 15 -> R3 (Click dx)
-    public static final int BTN_DPAD_UP    = 1 << 12; // Button 13
-    public static final int BTN_DPAD_DOWN  = 1 << 15; // Button 16
-    public static final int BTN_DPAD_LEFT  = 1 << 2;  // Button 3 (extra)
-    public static final int BTN_DPAD_RIGHT = 1 << 5;  // Button 6 (extra)
+    public static final int BTN_MAPPA      = 1 << 10; // Button 11 -> Select / Mappa
+    public static final int BTN_MENU       = 1 << 11; // Button 12 -> Start / Menu
+    public static final int BTN_L3         = 1 << 13; // Button 14 -> Click levetta sx
+    public static final int BTN_R3         = 1 << 14; // Button 15 -> Click levetta dx
+
+    public static final int BTN_DPAD_UP    = 1 << 16;
+    public static final int BTN_DPAD_DOWN  = 1 << 17;
+    public static final int BTN_DPAD_LEFT  = 1 << 18;
+    public static final int BTN_DPAD_RIGHT = 1 << 19;
 
     private final BluetoothAdapter btAdapter;
     private BluetoothHidDevice hidDevice;
@@ -69,9 +86,11 @@ public class HidGamepadHelper {
     private final ConnectionListener listener;
 
     private int buttonsState = 0;
+    private int dpadState = 0;
     private byte leftX = 0, leftY = 0, rightX = 0, rightY = 0;
 
-    public HidGamepadHelper(Context context, ConnectionListener listener) {
+
+        public HidGamepadHelper(Context context, ConnectionListener listener) {
         this.listener = listener;
         this.btAdapter = BluetoothAdapter.getDefaultAdapter();
         if (btAdapter != null) {
@@ -180,12 +199,31 @@ public class HidGamepadHelper {
     }
 
     public void setButton(int buttonMask, boolean pressed) {
-        if (pressed) {
-            buttonsState |= buttonMask;
+        if ((buttonMask & 0xFFFF0000) != 0) {
+            if (pressed) dpadState |= buttonMask;
+            else dpadState &= ~buttonMask;
         } else {
-            buttonsState &= ~buttonMask;
+            if (pressed) buttonsState |= buttonMask;
+            else buttonsState &= ~buttonMask;
         }
         sendReport();
+    }
+
+    private byte getHatValue() {
+        boolean up    = (dpadState & BTN_DPAD_UP) != 0;
+        boolean down  = (dpadState & BTN_DPAD_DOWN) != 0;
+        boolean left  = (dpadState & BTN_DPAD_LEFT) != 0;
+        boolean right = (dpadState & BTN_DPAD_RIGHT) != 0;
+
+        if (up && right) return 1;
+        if (down && right) return 3;
+        if (down && left) return 5;
+        if (up && left) return 7;
+        if (up) return 0;
+        if (right) return 2;
+        if (down) return 4;
+        if (left) return 6;
+        return 8;
     }
 
     private void sendReport() {
@@ -193,6 +231,7 @@ public class HidGamepadHelper {
             byte[] report = new byte[] {
                 (byte) (buttonsState & 0xFF),
                 (byte) ((buttonsState >> 8) & 0xFF),
+                getHatValue(),
                 leftX,
                 leftY,
                 rightX,
