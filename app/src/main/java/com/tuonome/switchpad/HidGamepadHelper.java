@@ -1,0 +1,164 @@
+package com.tuonome.switchpad;
+
+import android.annotation.SuppressLint;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothHidDevice;
+import android.bluetooth.BluetoothHidDeviceAppSdpSettings;
+import android.bluetooth.BluetoothProfile;
+import android.content.Context;
+import java.util.concurrent.Executors;
+
+@SuppressLint("MissingPermission")
+public class HidGamepadHelper {
+
+    public interface ConnectionListener {
+        void onStatusChanged(String status, boolean connected);
+    }
+
+    private static final byte[] HID_REPORT_DESC = new byte[] {
+        0x05, 0x01,        // Usage Page (Generic Desktop)
+        0x09, 0x05,        // Usage (Game Pad)
+        (byte) 0xA1, 0x01, // Collection (Application)
+        (byte) 0x85, 0x01, //   Report ID (1)
+        0x05, 0x09,        //   Usage Page (Button)
+        0x19, 0x01,        //   Usage Minimum (Button 1)
+        0x29, 0x10,        //   Usage Maximum (Button 16)
+        0x15, 0x00,        //   Logical Minimum (0)
+        0x25, 0x01,        //   Logical Maximum (1)
+        0x75, 0x01,        //   Report Size (1)
+        (byte) 0x95, 0x10, //   Report Count (16)
+        (byte) 0x81, 0x02, //   Input (Data, Var, Abs)
+        0x05, 0x01,        //   Usage Page (Generic Desktop)
+        0x09, 0x30,        //   Usage (X)
+        0x09, 0x31,        //   Usage (Y)
+        0x09, 0x32,        //   Usage (Z)
+        0x09, 0x35,        //   Usage (Rz)
+        0x15, (byte) 0x81, //   Logical Minimum (-127)
+        0x25, 0x7F,        //   Logical Maximum (127)
+        0x75, 0x08,        //   Report Size (8)
+        (byte) 0x95, 0x04, //   Report Count (4)
+        (byte) 0x81, 0x02, //   Input (Data, Var, Abs)
+        (byte) 0xC0        // End Collection
+    };
+
+    public static final int BTN_Y_SALTA    = 1 << 0;  // Button 1 (A/Croce)
+    public static final int BTN_A_ABBASSA  = 1 << 1;  // Button 2 (B/Cerchio)
+    public static final int BTN_DITO_RIC   = 1 << 2;  // Button 3 (X/Quadrato)
+    public static final int BTN_G_PICCONE  = 1 << 3;  // Button 4 (Y/Triangolo)
+    public static final int BTN_CAVALLO_L  = 1 << 4;  // Button 5 (L1)
+    public static final int BTN_REGINA_R   = 1 << 5;  // Button 6 (R1)
+    public static final int BTN_6_MIRA     = 1 << 6;  // Button 7 (L2 / ZL)
+    public static final int BTN_7_SPARA    = 1 << 7;  // Button 8 (R2 / ZR)
+    public static final int BTN_MAPPA      = 1 << 8;  // Button 9 (Select/View)
+    public static final int BTN_MENU       = 1 << 9;  // Button 10 (Start/Menu)
+    public static final int BTN_L3         = 1 << 10; // Button 11 (Click Sinistro)
+    public static final int BTN_R3         = 1 << 11; // Button 12 (Click Destro)
+    public static final int BTN_DPAD_UP    = 1 << 12; // Button 13
+    public static final int BTN_DPAD_DOWN  = 1 << 13; // Button 14
+    public static final int BTN_DPAD_LEFT  = 1 << 14; // Button 15
+    public static final int BTN_DPAD_RIGHT = 1 << 15; // Button 16
+
+    private final BluetoothAdapter btAdapter;
+    private BluetoothHidDevice hidDevice;
+    private BluetoothDevice hostDevice;
+    private final ConnectionListener listener;
+
+    private int buttonsState = 0;
+    private byte leftX = 0, leftY = 0, rightX = 0, rightY = 0;
+
+    public HidGamepadHelper(Context context, ConnectionListener listener) {
+        this.listener = listener;
+        this.btAdapter = BluetoothAdapter.getDefaultAdapter();
+        if (btAdapter != null) {
+            btAdapter.getProfileProxy(context, profileListener, BluetoothProfile.HID_DEVICE);
+        }
+    }
+
+    private final BluetoothProfile.ServiceListener profileListener = new BluetoothProfile.ServiceListener() {
+        @Override
+        public void onServiceConnected(int profile, BluetoothProfile proxy) {
+            if (profile == BluetoothProfile.HID_DEVICE) {
+                hidDevice = (BluetoothHidDevice) proxy;
+                BluetoothHidDeviceAppSdpSettings sdp = new BluetoothHidDeviceAppSdpSettings(
+                    "Pad di Irene",
+                    "Pad Scacchi Custom",
+                    "Custom",
+                    BluetoothHidDevice.SUBCLASS1_GAMEPAD,
+                    HID_REPORT_DESC
+                );
+                hidDevice.registerApp(sdp, null, null, Executors.newSingleThreadExecutor(), callback);
+            }
+        }
+
+        @Override
+        public void onServiceDisconnected(int profile) {
+            hidDevice = null;
+        }
+    };
+
+    private final BluetoothHidDevice.Callback callback = new BluetoothHidDevice.Callback() {
+        @Override
+        public void onAppStatusChanged(BluetoothDevice pluggedDevice, boolean registered) {
+            if (listener != null) {
+                listener.onStatusChanged(
+                    registered ? "1. Apri Bluetooth sul tablet  •  2. Tocca questo telefono" : "Attiva il Bluetooth!",
+                    false
+                );
+            }
+        }
+
+        @Override
+        public void onConnectionStateChanged(BluetoothDevice device, int state) {
+            if (state == BluetoothProfile.STATE_CONNECTED) {
+                hostDevice = device;
+                if (listener != null) listener.onStatusChanged("Connesso a " + device.getName() + " ♟️", true);
+            } else if (state == BluetoothProfile.STATE_DISCONNECTED) {
+                hostDevice = null;
+                if (listener != null) listener.onStatusChanged("Disconnesso — ricollega dal tablet", false);
+            }
+        }
+    };
+
+    public void setLeftStick(byte x, byte y) {
+        this.leftX = x;
+        this.leftY = y;
+        sendReport();
+    }
+
+    public void setRightStick(byte x, byte y) {
+        this.rightX = x;
+        this.rightY = y;
+        sendReport();
+    }
+
+    public void setButton(int buttonMask, boolean pressed) {
+        if (pressed) {
+            buttonsState |= buttonMask;
+        } else {
+            buttonsState &= ~buttonMask;
+        }
+        sendReport();
+    }
+
+    private void sendReport() {
+        if (hidDevice != null && hostDevice != null) {
+            byte[] report = new byte[] {
+                (byte) (buttonsState & 0xFF),
+                (byte) ((buttonsState >> 8) & 0xFF),
+                leftX,
+                leftY,
+                rightX,
+                rightY
+            };
+            hidDevice.sendReport(hostDevice, 1, report);
+        }
+    }
+
+    public void cleanup() {
+        if (btAdapter != null && hidDevice != null) {
+            hidDevice.unregisterApp();
+            btAdapter.closeProfileProxy(BluetoothProfile.HID_DEVICE, hidDevice);
+        }
+    }
+}
