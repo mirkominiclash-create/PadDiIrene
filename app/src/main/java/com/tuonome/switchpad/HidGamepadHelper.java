@@ -19,13 +19,14 @@ public class HidGamepadHelper {
         void onStatusChanged(String status, boolean connected);
     }
 
+    // Descrittore HID standard a 8 byte pari (compatibile al 100% con Windows e Android)
     private static final byte[] HID_REPORT_DESC = new byte[] {
         0x05, 0x01,        // Usage Page (Generic Desktop)
         0x09, 0x05,        // Usage (Game Pad)
         (byte) 0xA1, 0x01, // Collection (Application)
         (byte) 0x85, 0x01, //   Report ID (1)
 
-        // 16 Pulsanti
+        // Byte 0-1: 16 Pulsanti
         0x05, 0x09,        //   Usage Page (Button)
         0x19, 0x01,        //   Usage Minimum (Button 1)
         0x29, 0x10,        //   Usage Maximum (Button 16)
@@ -35,7 +36,7 @@ public class HidGamepadHelper {
         (byte) 0x95, 0x10, //   Report Count (16)
         (byte) 0x81, 0x02, //   Input (Data, Var, Abs)
 
-        // Hat Switch (D-Pad Frecce Direzionali)
+        // Byte 2: Hat Switch (4 bit) + 4 bit padding
         0x05, 0x01,        //   Usage Page (Generic Desktop)
         0x09, 0x39,        //   Usage (Hat switch)
         0x15, 0x00,        //   Logical Minimum (0)
@@ -43,16 +44,24 @@ public class HidGamepadHelper {
         0x35, 0x00,        //   Physical Minimum (0)
         0x46, 0x3B, 0x01,  //   Physical Maximum (315)
         0x65, 0x14,        //   Unit (Eng Rot: Angular Pos)
-        0x75, 0x08,        //   Report Size (8)
+        0x75, 0x04,        //   Report Size (4)
         (byte) 0x95, 0x01, //   Report Count (1)
         (byte) 0x81, 0x42, //   Input (Data, Var, Abs, Null State)
+        0x75, 0x04,        //   Report Size (4) - Padding
+        (byte) 0x95, 0x01, //   Report Count (1)
+        (byte) 0x81, 0x03, //   Input (Const, Var, Abs)
 
-        // 4 Assi Analogici: X, Y (Levetta Sx) + Rx, Ry (Levetta Dx Visuale)
+        // Byte 3: 1 byte padding di allineamento
+        0x75, 0x08,        //   Report Size (8)
+        (byte) 0x95, 0x01, //   Report Count (1)
+        (byte) 0x81, 0x03, //   Input (Const, Var, Abs)
+
+        // Byte 4-7: 4 Assi Analogici (X, Y = Levetta Sx | Z, Rz = Levetta Dx)
         0x05, 0x01,        //   Usage Page (Generic Desktop)
         0x09, 0x30,        //   Usage (X)
         0x09, 0x31,        //   Usage (Y)
-        0x09, 0x33,        //   Usage (Rx)
-        0x09, 0x34,        //   Usage (Ry)
+        0x09, 0x32,        //   Usage (Z)
+        0x09, 0x35,        //   Usage (Rz)
         0x15, (byte) 0x81, //   Logical Minimum (-127)
         0x25, 0x7F,        //   Logical Maximum (127)
         0x75, 0x08,        //   Report Size (8)
@@ -89,8 +98,8 @@ public class HidGamepadHelper {
     private int dpadState = 0;
     private byte leftX = 0, leftY = 0, rightX = 0, rightY = 0;
 
-
-        public HidGamepadHelper(Context context, ConnectionListener listener) {
+    
+    public HidGamepadHelper(Context context, ConnectionListener listener) {
         this.listener = listener;
         this.btAdapter = BluetoothAdapter.getDefaultAdapter();
         if (btAdapter != null) {
@@ -231,7 +240,8 @@ public class HidGamepadHelper {
             byte[] report = new byte[] {
                 (byte) (buttonsState & 0xFF),
                 (byte) ((buttonsState >> 8) & 0xFF),
-                getHatValue(),
+                (byte) (getHatValue() & 0x0F),
+                0x00,
                 leftX,
                 leftY,
                 rightX,
@@ -248,4 +258,7 @@ public class HidGamepadHelper {
         }
     }
 }
+
+
+
 
