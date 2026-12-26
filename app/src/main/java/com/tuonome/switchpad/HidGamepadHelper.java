@@ -84,7 +84,7 @@ public class HidGamepadHelper {
                     "Pad di Irene",
                     "Pad Scacchi Custom",
                     "Custom",
-                    BluetoothHidDevice.SUBCLASS1_GAMEPAD,
+                    (byte) 0x08,
                     HID_REPORT_DESC
                 );
                 hidDevice.registerApp(sdp, null, null, Executors.newSingleThreadExecutor(), callback);
