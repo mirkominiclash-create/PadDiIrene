@@ -45,22 +45,23 @@ public class HidGamepadHelper {
         (byte) 0xC0        // End Collection
     };
 
-    public static final int BTN_Y_SALTA    = 1 << 0;  // Button 1
-    public static final int BTN_A_ABBASSA  = 1 << 1;  // Button 2
-    public static final int BTN_DITO_RIC   = 1 << 2;  // Button 3
-    public static final int BTN_G_PICCONE  = 1 << 3;  // Button 4
-    public static final int BTN_CAVALLO_L  = 1 << 4;  // Button 5
-    public static final int BTN_REGINA_R   = 1 << 5;  // Button 6
-    public static final int BTN_6_MIRA     = 1 << 6;  // Button 7
-    public static final int BTN_7_SPARA    = 1 << 7;  // Button 8
-    public static final int BTN_MAPPA      = 1 << 8;  // Button 9
-    public static final int BTN_MENU       = 1 << 9;  // Button 10
-    public static final int BTN_L3         = 1 << 10; // Button 11
-    public static final int BTN_R3         = 1 << 11; // Button 12
+    // Mappatura standard Android Gamepad
+    public static final int BTN_Y_SALTA    = 1 << 0;  // Button 1  -> A / Croce (Salta)
+    public static final int BTN_A_ABBASSA  = 1 << 1;  // Button 2  -> B / Cerchio (Abbassati)
+    public static final int BTN_DITO_RIC   = 1 << 3;  // Button 4  -> X / Quadrato (Ricarica/Interagisci)
+    public static final int BTN_G_PICCONE  = 1 << 4;  // Button 5  -> Y / Triangolo (Piccone)
+    public static final int BTN_CAVALLO_L  = 1 << 6;  // Button 7  -> L1 (Arma precedente)
+    public static final int BTN_REGINA_R   = 1 << 7;  // Button 8  -> R1 (Arma successiva)
+    public static final int BTN_6_MIRA     = 1 << 8;  // Button 9  -> L2 (Mira)
+    public static final int BTN_7_SPARA    = 1 << 9;  // Button 10 -> R2 (Spara)
+    public static final int BTN_MAPPA      = 1 << 10; // Button 11 -> Select / View (Mappa)
+    public static final int BTN_MENU       = 1 << 11; // Button 12 -> Start / Menu (Impostazioni)
+    public static final int BTN_L3         = 1 << 13; // Button 14 -> L3 (Scatto/Click sx)
+    public static final int BTN_R3         = 1 << 14; // Button 15 -> R3 (Click dx)
     public static final int BTN_DPAD_UP    = 1 << 12; // Button 13
-    public static final int BTN_DPAD_DOWN  = 1 << 13; // Button 14
-    public static final int BTN_DPAD_LEFT  = 1 << 14; // Button 15
-    public static final int BTN_DPAD_RIGHT = 1 << 15; // Button 16
+    public static final int BTN_DPAD_DOWN  = 1 << 15; // Button 16
+    public static final int BTN_DPAD_LEFT  = 1 << 2;  // Button 3 (extra)
+    public static final int BTN_DPAD_RIGHT = 1 << 5;  // Button 6 (extra)
 
     private final BluetoothAdapter btAdapter;
     private BluetoothHidDevice hidDevice;
@@ -208,3 +209,4 @@ public class HidGamepadHelper {
         }
     }
 }
+
