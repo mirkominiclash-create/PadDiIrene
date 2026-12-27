@@ -30,13 +30,16 @@ public class AnalogStickView extends View {
     private float knobRadius = 60f;
     private boolean isTouching = false;
     private boolean wasAtEdge = false;
+    private int activePointerId = MotionEvent.INVALID_POINTER_ID;
     private String stickSymbol = "♟";
 
     private long lastTapTime = 0;
     private boolean isStickClicked = false;
+    private boolean autoSprintOnEdge = false;
+    private boolean isEdgeSprinting = false;
 
-    private final float expoCurve = 1.6f;
-    private final float deadzone = 0.08f;
+    private float expoCurve = 1.6f;
+    private float deadzone = 0.08f;
 
     public AnalogStickView(Context context) {
         super(context);
@@ -63,6 +66,17 @@ public class AnalogStickView extends View {
         invalidate();
     }
 
+    public void setAutoSprintOnEdge(boolean enabled) {
+        this.autoSprintOnEdge = enabled;
+    }
+
+    public void setResponseTuning(float expoCurve, float deadzone, float maxRadius) {
+        this.expoCurve = expoCurve;
+        this.deadzone = deadzone;
+        this.maxRadius = maxRadius;
+        invalidate();
+    }
+
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
@@ -86,8 +100,11 @@ public class AnalogStickView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        switch (event.getActionMasked()) {
+        int action = event.getActionMasked();
+
+        switch (action) {
             case MotionEvent.ACTION_DOWN:
+                activePointerId = event.getPointerId(0);
                 long now = System.currentTimeMillis();
                 if (now - lastTapTime < 260) {
                     isStickClicked = true;
@@ -106,10 +123,12 @@ public class AnalogStickView extends View {
                 return true;
 
             case MotionEvent.ACTION_MOVE:
-                if (!isTouching) return false;
+                if (!isTouching || activePointerId == MotionEvent.INVALID_POINTER_ID) return false;
+                int pointerIndex = event.findPointerIndex(activePointerId);
+                if (pointerIndex < 0) return false;
 
-                float dx = event.getX() - centerX;
-                float dy = event.getY() - centerY;
+                float dx = event.getX(pointerIndex) - centerX;
+                float dy = event.getY(pointerIndex) - centerY;
                 float distance = (float) Math.hypot(dx, dy);
 
                 if (distance > maxRadius) {
@@ -129,6 +148,18 @@ public class AnalogStickView extends View {
                 knobX = centerX + dx;
                 knobY = centerY + dy;
 
+                if (autoSprintOnEdge) {
+                    boolean shouldSprint = (dy < -maxRadius * 0.85f);
+                    if (shouldSprint && !isEdgeSprinting) {
+                        isEdgeSprinting = true;
+                        triggerHaptic(14, 110);
+                        if (listener != null) listener.onStickClick(true);
+                    } else if (!shouldSprint && isEdgeSprinting) {
+                        isEdgeSprinting = false;
+                        if (!isStickClicked && listener != null) listener.onStickClick(false);
+                    }
+                }
+
                 byte hidX = applyCurveAndConvert(dx / maxRadius);
                 byte hidY = applyCurveAndConvert(dy / maxRadius);
 
@@ -136,24 +167,37 @@ public class AnalogStickView extends View {
                 invalidate();
                 return true;
 
+            case MotionEvent.ACTION_POINTER_UP:
+                int upIndex = event.getActionIndex();
+                if (event.getPointerId(upIndex) == activePointerId) {
+                    resetStick();
+                }
+                return true;
+
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
-                isTouching = false;
-                centerX = defaultX;
-                centerY = defaultY;
-                knobX = centerX;
-                knobY = centerY;
-                wasAtEdge = false;
-
-                if (isStickClicked) {
-                    isStickClicked = false;
-                    if (listener != null) listener.onStickClick(false);
-                }
-                if (listener != null) listener.onMove((byte) 0, (byte) 0);
-                invalidate();
+                resetStick();
                 return true;
         }
         return super.onTouchEvent(event);
+    }
+
+    private void resetStick() {
+        isTouching = false;
+        activePointerId = MotionEvent.INVALID_POINTER_ID;
+        centerX = defaultX;
+        centerY = defaultY;
+        knobX = centerX;
+        knobY = centerY;
+        wasAtEdge = false;
+
+        if (isStickClicked || isEdgeSprinting) {
+            isStickClicked = false;
+            isEdgeSprinting = false;
+            if (listener != null) listener.onStickClick(false);
+        }
+        if (listener != null) listener.onMove((byte) 0, (byte) 0);
+        invalidate();
     }
 
     private byte applyCurveAndConvert(float value) {
@@ -175,3 +219,5 @@ public class AnalogStickView extends View {
         }
     }
 }
+
+
