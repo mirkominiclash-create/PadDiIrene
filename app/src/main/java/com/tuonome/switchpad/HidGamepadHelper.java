@@ -19,7 +19,6 @@ public class HidGamepadHelper {
         void onStatusChanged(String status, boolean connected);
     }
 
-    // Schema pulito a 6 byte (identico all'originale che muoveva le levette, con Z/Rz per visuale)
     private static final byte[] HID_REPORT_DESC = new byte[] {
         0x05, 0x01,        // Usage Page (Generic Desktop)
         0x09, 0x05,        // Usage (Game Pad)
@@ -43,10 +42,18 @@ public class HidGamepadHelper {
         0x75, 0x08,        //   Report Size (8)
         (byte) 0x95, 0x04, //   Report Count (4)
         (byte) 0x81, 0x02, //   Input (Data, Var, Abs)
+        0x09, 0x39,        //   Usage (Hat switch) -> D-Pad ufficiale per Emote/Menu
+        0x15, 0x00,        //   Logical Minimum (0)
+        0x25, 0x07,        //   Logical Maximum (7)
+        0x35, 0x00,        //   Physical Minimum (0)
+        0x46, 0x3B, 0x01,  //   Physical Maximum (315)
+        0x65, 0x14,        //   Unit (Eng Rot:Angular Pos)
+        0x75, 0x08,        //   Report Size (8)
+        (byte) 0x95, 0x01, //   Report Count (1)
+        (byte) 0x81, 0x42, //   Input (Data, Var, Abs, Null State)
         (byte) 0xC0        // End Collection
     };
 
-    // Mappatura esatta confermata da te:
     public static final int BTN_Y_SALTA    = 1 << 0;  // Button 1  -> A (Salta)
     public static final int BTN_A_ABBASSA  = 1 << 1;  // Button 2  -> B (Abbassati)
     public static final int BTN_DITO_RIC   = 1 << 3;  // Button 4  -> X (Raccogli / Ricarica)
@@ -59,10 +66,11 @@ public class HidGamepadHelper {
     public static final int BTN_MENU       = 1 << 11; // Button 12 -> Start / Menu
     public static final int BTN_L3         = 1 << 13; // Button 14 -> L3
     public static final int BTN_R3         = 1 << 14; // Button 15 -> R3
-    public static final int BTN_DPAD_UP    = 1 << 12; // Button 13
-    public static final int BTN_DPAD_DOWN  = 1 << 15; // Button 16
-    public static final int BTN_DPAD_LEFT  = 1 << 2;  // Button 3
-    public static final int BTN_DPAD_RIGHT = 1 << 5;  // Button 6
+
+    public static final int BTN_DPAD_UP    = 1 << 16;
+    public static final int BTN_DPAD_DOWN  = 1 << 17;
+    public static final int BTN_DPAD_LEFT  = 1 << 18;
+    public static final int BTN_DPAD_RIGHT = 1 << 19;
 
     private final BluetoothAdapter btAdapter;
     private BluetoothHidDevice hidDevice;
@@ -71,9 +79,9 @@ public class HidGamepadHelper {
 
     private int buttonsState = 0;
     private byte leftX = 0, leftY = 0, rightX = 0, rightY = 0;
+    private byte hatSwitch = 8;
 
-
-        public HidGamepadHelper(Context context, ConnectionListener listener) {
+    public HidGamepadHelper(Context context, ConnectionListener listener) {
         this.listener = listener;
         this.btAdapter = BluetoothAdapter.getDefaultAdapter();
         if (btAdapter != null) {
@@ -187,7 +195,25 @@ public class HidGamepadHelper {
         } else {
             buttonsState &= ~buttonMask;
         }
+        updateHatSwitch();
         sendReport();
+    }
+
+    private void updateHatSwitch() {
+        boolean up = (buttonsState & BTN_DPAD_UP) != 0;
+        boolean down = (buttonsState & BTN_DPAD_DOWN) != 0;
+        boolean left = (buttonsState & BTN_DPAD_LEFT) != 0;
+        boolean right = (buttonsState & BTN_DPAD_RIGHT) != 0;
+
+        if (up && right) hatSwitch = 1;
+        else if (right && down) hatSwitch = 3;
+        else if (down && left) hatSwitch = 5;
+        else if (left && up) hatSwitch = 7;
+        else if (up) hatSwitch = 0;
+        else if (right) hatSwitch = 2;
+        else if (down) hatSwitch = 4;
+        else if (left) hatSwitch = 6;
+        else hatSwitch = 8;
     }
 
     private void sendReport() {
@@ -198,7 +224,8 @@ public class HidGamepadHelper {
                 leftX,
                 leftY,
                 rightX,
-                rightY
+                rightY,
+                hatSwitch
             };
             hidDevice.sendReport(hostDevice, 1, report);
         }
@@ -211,4 +238,5 @@ public class HidGamepadHelper {
         }
     }
 }
+
 
