@@ -5,16 +5,26 @@ import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
@@ -24,11 +34,21 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import java.util.List;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends AppCompatActivity implements SensorEventListener {
 
     private HidGamepadHelper gamepadHelper;
     private PadEffectsView effectsView;
     private TextView statusText;
+
+    private SensorManager sensorManager;
+    private Sensor gyroscopeSensor;
+    private long lastWeaponFlickTime = 0;
+    private static final float FLICK_THRESHOLD = 3.2f;
+    private static final long FLICK_COOLDOWN_MS = 450;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private Vibrator vibrator;
+    private int screenW, screenH;
+    private boolean isAimLocked = false;
 
     @SuppressLint("ClickableViewAccessibility")
     @Override
@@ -40,16 +60,24 @@ public class MainActivity extends AppCompatActivity {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(this, new String[]{
+                ActivityCompat.requestPermissions(this, new String[] {
                     Manifest.permission.BLUETOOTH_CONNECT,
                     Manifest.permission.BLUETOOTH_ADVERTISE
                 }, 101);
             }
         }
 
+        vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+        sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
+        if (sensorManager != null) {
+            gyroscopeSensor = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
+        }
+
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        int W = dm.widthPixels;
-        int H = dm.heightPixels;
+        screenW = dm.widthPixels;
+        screenH = dm.heightPixels;
+        int W = screenW;
+        int H = screenH;
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#111118"));
@@ -127,13 +155,11 @@ public class MainActivity extends AppCompatActivity {
         addPadButton(root, "\u25C0", dSize, dSize, Gravity.BOTTOM | Gravity.START, dBaseX, 0, 0, dBaseY + dSize, "#28FFFFFF", true, HidGamepadHelper.BTN_DPAD_LEFT, null);
         addPadButton(root, "\u25B6", dSize, dSize, Gravity.BOTTOM | Gravity.START, dBaseX + dSize * 2, 0, 0, dBaseY + dSize, "#28FFFFFF", true, HidGamepadHelper.BTN_DPAD_RIGHT, null);
 
-        int bSize = (int)(H * 0.15);
-        int bBaseX = (int)(W * 0.16);
-        int bBaseY = (int)(H * 0.07);
-        addPadButton(root, "G", bSize, bSize, Gravity.TOP | Gravity.END, 0, bBaseY, bBaseX + bSize, 0, "#55FFD600", true, HidGamepadHelper.BTN_G_PICCONE, PadEffectsView.EffectType.RAINBOW);
-        addPadButton(root, "A", bSize, bSize, Gravity.TOP | Gravity.END, 0, bBaseY + bSize, bBaseX, 0, "#55FF3D00", true, HidGamepadHelper.BTN_A_ABBASSA, PadEffectsView.EffectType.RAINBOW);
-        addPadButton(root, "Y", bSize, bSize, Gravity.TOP | Gravity.END, 0, bBaseY + bSize * 2, bBaseX + bSize, 0, "#5500E676", true, HidGamepadHelper.BTN_Y_SALTA, PadEffectsView.EffectType.RAINBOW);
-        addPadButton(root, "\uD83D\uDD95\uD83C\uDFFB", bSize, bSize, Gravity.TOP | Gravity.END, 0, bBaseY + bSize, bBaseX + bSize * 2, 0, "#55AA00FF", true, HidGamepadHelper.BTN_DITO_RIC, PadEffectsView.EffectType.RAINBOW);
+        int bSize = (int)(H * 0.14);
+        addPadButton(root, "G", bSize, bSize, Gravity.BOTTOM | Gravity.END, 0, 0, (int)(W * 0.06), (int)(H * 0.30), "#55FFD600", true, HidGamepadHelper.BTN_G_PICCONE, PadEffectsView.EffectType.RAINBOW);
+        addPadButton(root, "A", bSize, bSize, Gravity.BOTTOM | Gravity.END, 0, 0, (int)(W * 0.015), (int)(H * 0.16), "#55FF3D00", true, HidGamepadHelper.BTN_A_ABBASSA, PadEffectsView.EffectType.RAINBOW);
+        addPadButton(root, "Y", bSize, bSize, Gravity.BOTTOM | Gravity.END, 0, 0, (int)(W * 0.06), (int)(H * 0.03), "#5500E676", true, HidGamepadHelper.BTN_Y_SALTA, PadEffectsView.EffectType.RAINBOW);
+        addPadButton(root, "\uD83D\uDD95\uD83C\uDFFB", bSize, bSize, Gravity.BOTTOM | Gravity.END, 0, 0, (int)(W * 0.11), (int)(H * 0.16), "#55AA00FF", true, HidGamepadHelper.BTN_DITO_RIC, PadEffectsView.EffectType.RAINBOW);
 
         effectsView = new PadEffectsView(this);
         effectsView.setClickable(false);
@@ -143,9 +169,93 @@ public class MainActivity extends AppCompatActivity {
 
         setContentView(root);
     }
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            if (event.getRepeatCount() == 0) {
+                isAimLocked = !isAimLocked;
+                gamepadHelper.setButton(HidGamepadHelper.BTN_6_MIRA, isAimLocked);
+                pulseHaptic(isAimLocked ? 20 : 10, isAimLocked ? 140 : 70);
+            }
+            return true;
+        } else if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+            if (event.getRepeatCount() == 0) {
+                gamepadHelper.setButton(HidGamepadHelper.BTN_7_SPARA, true);
+                pulseHaptic(15, 130);
+            }
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
 
+    @Override
+    public boolean onKeyUp(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            return true;
+        } else if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+            gamepadHelper.setButton(HidGamepadHelper.BTN_7_SPARA, false);
+            return true;
+        }
+        return super.onKeyUp(keyCode, event);
+    }
 
-       @SuppressLint("MissingPermission")
+    @Override
+    public void onSensorChanged(SensorEvent event) {
+        if (event.sensor.getType() != Sensor.TYPE_GYROSCOPE) return;
+
+        float rotationRate = event.values[0];
+        long now = System.currentTimeMillis();
+
+        if (now - lastWeaponFlickTime > FLICK_COOLDOWN_MS) {
+            if (rotationRate > FLICK_THRESHOLD) {
+                lastWeaponFlickTime = now;
+                triggerWeaponSwitch(HidGamepadHelper.BTN_REGINA_R, PadEffectsView.EffectType.QUEEN);
+            } else if (rotationRate < -FLICK_THRESHOLD) {
+                lastWeaponFlickTime = now;
+                triggerWeaponSwitch(HidGamepadHelper.BTN_CAVALLO_L, PadEffectsView.EffectType.HORSE);
+            }
+        }
+    }
+
+    private void triggerWeaponSwitch(int buttonMask, PadEffectsView.EffectType effect) {
+        gamepadHelper.setButton(buttonMask, true);
+        pulseHaptic(20, 150);
+        if (effectsView != null) {
+            effectsView.triggerEffect(screenW / 2f, screenH * 0.15f, effect);
+        }
+        mainHandler.postDelayed(() -> gamepadHelper.setButton(buttonMask, false), 90);
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+
+    private void pulseHaptic(int ms, int amp) {
+        if (vibrator != null && vibrator.hasVibrator()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(VibrationEffect.createOneShot(ms, amp));
+            } else {
+                vibrator.vibrate(ms);
+            }
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (sensorManager != null && gyroscopeSensor != null) {
+            sensorManager.registerListener(this, gyroscopeSensor, SensorManager.SENSOR_DELAY_GAME);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (sensorManager != null) {
+            sensorManager.unregisterListener(this);
+        }
+    }
+
+    @SuppressLint("MissingPermission")
     private void showDevicePickerDialog() {
         List<BluetoothDevice> devices = gamepadHelper.getBondedDevices();
         if (devices.isEmpty()) {
@@ -229,5 +339,4 @@ public class MainActivity extends AppCompatActivity {
         if (gamepadHelper != null) gamepadHelper.cleanup();
     }
 }
-
 
