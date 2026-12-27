@@ -84,14 +84,17 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
         AnalogStickView leftStick = new AnalogStickView(this);
         leftStick.setStickStyle(Color.parseColor("#CC00E5FF"), "\u265F");
+        leftStick.setAutoSprintOnEdge(true);
+        leftStick.setResponseTuning(1.5f, 0.14f, 150f);
         FrameLayout.LayoutParams leftStickParams = new FrameLayout.LayoutParams((int)(W * 0.34), (int)(H * 0.48), Gravity.TOP | Gravity.START);
         leftStickParams.setMargins((int)(W * 0.14), (int)(H * 0.08), 0, 0);
         root.addView(leftStick, leftStickParams);
 
         AnalogStickView rightStick = new AnalogStickView(this);
         rightStick.setStickStyle(Color.parseColor("#CCFF2A85"), "\u2659");
+        rightStick.setResponseTuning(1.25f, 0.09f, 175f);
         FrameLayout.LayoutParams rightStickParams = new FrameLayout.LayoutParams((int)(W * 0.34), (int)(H * 0.48), Gravity.BOTTOM | Gravity.END);
-        rightStickParams.setMargins(0, 0, (int)(W * 0.14), (int)(H * 0.04));
+        rightStickParams.setMargins(0, 0, (int)(W * 0.16), (int)(H * 0.04));
         root.addView(rightStick, rightStickParams);
 
         statusText = new TextView(this);
@@ -155,11 +158,12 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         addPadButton(root, "\u25C0", dSize, dSize, Gravity.BOTTOM | Gravity.START, dBaseX, 0, 0, dBaseY + dSize, "#28FFFFFF", true, HidGamepadHelper.BTN_DPAD_LEFT, null);
         addPadButton(root, "\u25B6", dSize, dSize, Gravity.BOTTOM | Gravity.START, dBaseX + dSize * 2, 0, 0, dBaseY + dSize, "#28FFFFFF", true, HidGamepadHelper.BTN_DPAD_RIGHT, null);
 
+        // 4 Tasti Azione alzati in posizione naturale da controller vero (sopra e a destra dello stick)
         int bSize = (int)(H * 0.14);
-        addPadButton(root, "G", bSize, bSize, Gravity.BOTTOM | Gravity.END, 0, 0, (int)(W * 0.06), (int)(H * 0.30), "#55FFD600", true, HidGamepadHelper.BTN_G_PICCONE, PadEffectsView.EffectType.RAINBOW);
-        addPadButton(root, "A", bSize, bSize, Gravity.BOTTOM | Gravity.END, 0, 0, (int)(W * 0.015), (int)(H * 0.16), "#55FF3D00", true, HidGamepadHelper.BTN_A_ABBASSA, PadEffectsView.EffectType.RAINBOW);
-        addPadButton(root, "Y", bSize, bSize, Gravity.BOTTOM | Gravity.END, 0, 0, (int)(W * 0.06), (int)(H * 0.03), "#5500E676", true, HidGamepadHelper.BTN_Y_SALTA, PadEffectsView.EffectType.RAINBOW);
-        addPadButton(root, "\uD83D\uDD95\uD83C\uDFFB", bSize, bSize, Gravity.BOTTOM | Gravity.END, 0, 0, (int)(W * 0.11), (int)(H * 0.16), "#55AA00FF", true, HidGamepadHelper.BTN_DITO_RIC, PadEffectsView.EffectType.RAINBOW);
+        addPadButton(root, "G", bSize, bSize, Gravity.BOTTOM | Gravity.END, 0, 0, (int)(W * 0.075), (int)(H * 0.45), "#55FFD600", true, HidGamepadHelper.BTN_G_PICCONE, PadEffectsView.EffectType.RAINBOW);
+        addPadButton(root, "A", bSize, bSize, Gravity.BOTTOM | Gravity.END, 0, 0, (int)(W * 0.02), (int)(H * 0.31), "#55FF3D00", true, HidGamepadHelper.BTN_A_ABBASSA, PadEffectsView.EffectType.RAINBOW);
+        addPadButton(root, "Y", bSize, bSize, Gravity.BOTTOM | Gravity.END, 0, 0, (int)(W * 0.075), (int)(H * 0.17), "#5500E676", true, HidGamepadHelper.BTN_Y_SALTA, PadEffectsView.EffectType.RAINBOW);
+        addPadButton(root, "\uD83D\uDD95\uD83C\uDFFB", bSize, bSize, Gravity.BOTTOM | Gravity.END, 0, 0, (int)(W * 0.13), (int)(H * 0.31), "#55AA00FF", true, HidGamepadHelper.BTN_DITO_RIC, PadEffectsView.EffectType.RAINBOW);
 
         effectsView = new PadEffectsView(this);
         effectsView.setClickable(false);
@@ -169,6 +173,8 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
 
         setContentView(root);
     }
+
+
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
