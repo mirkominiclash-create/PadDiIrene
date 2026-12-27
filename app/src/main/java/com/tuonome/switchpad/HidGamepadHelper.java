@@ -42,7 +42,7 @@ public class HidGamepadHelper {
         0x75, 0x08,        //   Report Size (8)
         (byte) 0x95, 0x04, //   Report Count (4)
         (byte) 0x81, 0x02, //   Input (Data, Var, Abs)
-        0x09, 0x39,        //   Usage (Hat switch) -> D-Pad ufficiale per Emote/Menu
+        0x09, 0x39,        //   Usage (Hat switch) -> D-Pad ufficiale per Inventario/Emote
         0x15, 0x00,        //   Logical Minimum (0)
         0x25, 0x07,        //   Logical Maximum (7)
         0x35, 0x00,        //   Physical Minimum (0)
@@ -80,6 +80,11 @@ public class HidGamepadHelper {
     private int buttonsState = 0;
     private byte leftX = 0, leftY = 0, rightX = 0, rightY = 0;
     private byte hatSwitch = 8;
+
+    private long lastStickReportTime = 0;
+    private static final long MIN_STICK_INTERVAL_MS = 16; // Limite 60 Hz anti-lag Bluetooth
+
+
 
     public HidGamepadHelper(Context context, ConnectionListener listener) {
         this.listener = listener;
@@ -180,13 +185,21 @@ public class HidGamepadHelper {
     public void setLeftStick(byte x, byte y) {
         this.leftX = x;
         this.leftY = y;
-        sendReport();
+        sendStickReportThrottled(x == 0 && y == 0);
     }
 
     public void setRightStick(byte x, byte y) {
         this.rightX = x;
         this.rightY = y;
-        sendReport();
+        sendStickReportThrottled(x == 0 && y == 0);
+    }
+
+    private void sendStickReportThrottled(boolean isCenter) {
+        long now = System.currentTimeMillis();
+        if (isCenter || (now - lastStickReportTime >= MIN_STICK_INTERVAL_MS)) {
+            lastStickReportTime = now;
+            sendReport();
+        }
     }
 
     public void setButton(int buttonMask, boolean pressed) {
